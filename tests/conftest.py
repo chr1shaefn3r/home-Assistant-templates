@@ -49,6 +49,7 @@ def make_environment(
     state_objects: list[_State] | None = None,
     labels: dict[str, list[str]] | None = None,
     local_tz: tzinfo | None = None,
+    areas: dict[str, str] | None = None,
 ) -> jinja2.Environment:
     """Return a Jinja2 env with HA globals and filters stubbed out."""
     _states = states or {}
@@ -96,6 +97,9 @@ def make_environment(
     env.filters["as_local"] = _as_local
     _labels = labels or {}
     env.globals["label_entities"] = lambda label: _labels.get(label, [])
+    # area_name(entity_id) → name of the area (room) the entity is assigned to, or None
+    _areas = areas or {}
+    env.globals["area_name"] = lambda lookup: _areas.get(lookup)
 
     # ── HA filters (override Jinja2 defaults to support default args) ────────
     env.filters["float"] = lambda value, default=0.0: (
@@ -114,7 +118,7 @@ def make_environment(
 
 @pytest.fixture
 def render():
-    """Render helper: render(template_path, states={}, attributes={}, now=dt, variables={}, state_objects=[])."""
+    """Render helper: render(template_path, states={}, attributes={}, now=dt, variables={}, state_objects=[], areas={})."""
 
     def _render(
         template_path: str,
@@ -126,6 +130,7 @@ def render():
         state_objects: list[_State] | None = None,
         labels: dict[str, list[str]] | None = None,
         local_tz: tzinfo | None = None,
+        areas: dict[str, str] | None = None,
     ) -> str:
         env = make_environment(
             states=states,
@@ -134,6 +139,7 @@ def render():
             state_objects=state_objects,
             labels=labels,
             local_tz=local_tz,
+            areas=areas,
         )
         tmpl = env.get_template(template_path)
         return tmpl.render(**(variables or {})).strip()
