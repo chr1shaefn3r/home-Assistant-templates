@@ -7,13 +7,16 @@ Happy-path scenario: every included template produces visible output.
   - evening_cooling      → hour when temperature stays below threshold
   - daily_family_summary → upcoming calendar event
   - low_battery_summary  → low-battery sensor alert
+  - humid_rooms_summary  → rooms that were too humid yesterday
 
 Cold-day scenario: the daily max stays below the evening cooling threshold,
 so evening_cooling renders nothing. Both weather lines use the same daily max.
+No humidity statistics are passed, so the humid-rooms line is left out.
 """
-from datetime import datetime
+from datetime import date, datetime
 
 from tests.conftest import _State
+from tests.humidity.helpers import hourly, humidity_sensor
 
 TEMPLATE = "greeting_day_summary.jinja"
 
@@ -51,6 +54,24 @@ MOTION = _State(
     {"device_class": "battery", "friendly_name": "Bewegungsmelder"},
 )
 
+# Yesterday (26 March) the Küche and the Bad oben stayed above 70 % all day.
+YESTERDAY = date(2026, 3, 26)
+HUMIDITY_SENSORS = [
+    humidity_sensor("sensor.kueche_humidity"),
+    humidity_sensor("sensor.bad_oben_humidity"),
+    humidity_sensor("sensor.wohnzimmer_humidity"),
+]
+AREAS = {
+    "sensor.kueche_humidity": "Küche",
+    "sensor.bad_oben_humidity": "Bad oben",
+    "sensor.wohnzimmer_humidity": "Wohnzimmer",
+}
+HUMIDITY_STATISTICS = {
+    "sensor.kueche_humidity": hourly(82, day=YESTERDAY),
+    "sensor.bad_oben_humidity": hourly(76, day=YESTERDAY),
+    "sensor.wohnzimmer_humidity": hourly(55, day=YESTERDAY),
+}
+
 EXPECTED = (
     "Guten Morgen, es ist 5Uhr 55.\n"
     "Das Wetter ist aktuell bewölkt und es wird höchstens 23.5 Grad warm.\n"
@@ -58,7 +79,8 @@ EXPECTED = (
     "Ab 19 Uhr bleibt es unter 21 Grad.\n"
     "Folgende Familientermine sind für heute noch geplant:\n"
     "Kinderarzt von 10 Uhr 30 bis 11 Uhr\n"
-    "Folgendes Gerät hat einen niedrigen Akkustand: Bewegungsmelder (8%, AA)"
+    "Folgendes Gerät hat einen niedrigen Akkustand: Bewegungsmelder (8%, AA)\n"
+    'Zu feuchte Räume gestern: "Küche", "Bad oben"'
 )
 
 
@@ -70,9 +92,11 @@ def test_greeting_day_summary(render):
             "daily_forecast": DAILY_FORECAST,
             "hourly_forecast": HOURLY_FORECAST,
             "events": EVENTS_ONE_TIMED,
+            "humidity_statistics": HUMIDITY_STATISTICS,
         },
-        state_objects=[MOTION],
+        state_objects=[MOTION, *HUMIDITY_SENSORS],
         labels={"battery_aa": ["sensor.motion_battery"]},
+        areas=AREAS,
     )
     assert result == EXPECTED
 
