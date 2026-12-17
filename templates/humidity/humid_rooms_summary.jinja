@@ -19,19 +19,25 @@
   'keller': 'der', 'flur': 'der', 'raum': 'der', 'gang': 'der', 'boden': 'der',
   'speicher': 'der', 'windfang': 'der', 'garten': 'der'
 } %}
+{# Indoor humidity sensors; outside air says nothing about mould #}
+{% set outdoor = label_entities('outdoor') %}
 {% set sensors = states.sensor
      | selectattr('attributes.device_class', 'defined')
      | selectattr('attributes.device_class', 'eq', 'humidity')
+     | rejectattr('entity_id', 'in', outdoor)
      | list %}
 {# One row per sensor and period of yesterday (local time), tagged with the sensor's room #}
 {% set yesterday = now().date().toordinal() - 1 %}
 {% set ns = namespace(rows=[], humid=[]) %}
 {% for s in sensors %}
+{% set room = area_name(s.entity_id) %}
+{% if room %}
 {% for row in statistics.get(s.entity_id, []) %}
 {% if (row.start | as_datetime | as_local).date().toordinal() == yesterday %}
-{% set ns.rows = ns.rows + [{'room': area_name(s.entity_id), 'start': row.start, 'mean': row.mean}] %}
+{% set ns.rows = ns.rows + [{'room': room, 'start': row.start, 'mean': row.mean}] %}
 {% endif %}
 {% endfor %}
+{% endif %}
 {% endfor %}
 {% for room, room_rows in ns.rows | groupby('room') %}
 {# Median of the room's sensors, period by period #}
