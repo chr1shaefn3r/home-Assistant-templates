@@ -12,6 +12,7 @@ A collection of Jinja2 templates and YAML automations for [Home Assistant](https
   - [Family Calendar](#family-calendar-templatesfamily_calendar)
   - [Integration: Morning Summary](#integration-morning-summary-templatesgreeting_day_summaryjinja)
   - [Battery-powered Sensors](#battery-powered-sensors-templatesbattery_sensors)
+  - [Humidity](#humidity-templateshumidity)
 - [Automations](#automations)
   - [Solar Priority Manager](#solar-priority-manager-automationssolar_priority_manageryaml)
   - [Pebble Index O1 Assistant](#pebble-index-o1-assistant-automationspebble_index_o1_assistantyaml)
@@ -249,9 +250,11 @@ data:
 
 ### Integration: Morning Summary (`templates/greeting_day_summary.jinja`)
 
-Composes all four groups into a single morning briefing: greeting → weather → rain → family calendar.
+Composes all template groups into a single morning briefing: greeting → weather → rain → evening cooling → family calendar → low batteries → humid rooms.
 
 It sets `daily_max_temperature` once from the daily forecast (`daily_forecast[0].temperature`). Both `daily_weather_summary.jinja` and `evening_cooling.jinja` read this value, so the evening cooling line is skipped on days that never get warmer than its threshold.
+
+The humid-rooms line needs `humidity_statistics` (see [Humidity](#humidity-templateshumidity)); without it the line is left out.
 
 **Output example:**
 
@@ -261,6 +264,7 @@ Das Wetter ist aktuell bewölkt und es wird höchstens 8.8 Grad warm.
 Heute bleibt es trocken
 Folgende Familientermine sind für heute noch geplant:
 Kinderarzt von 10 Uhr 30 bis 11 Uhr
+Zu feuchte Räume gestern: "Küche", "Bad oben"
 ```
 
 **Home Assistant usage:**
@@ -288,12 +292,27 @@ data:
     hours: 24
 response_variable: agenda
 
+action: recorder.get_statistics
+data:
+  statistic_ids: >
+    {{ states.sensor
+       | selectattr('attributes.device_class', 'defined')
+       | selectattr('attributes.device_class', 'eq', 'humidity')
+       | map(attribute='entity_id') | list }}
+  start_time: "{{ today_at() - timedelta(days=1) }}"
+  end_time: "{{ today_at() }}"
+  period: hour
+  types:
+    - mean
+response_variable: humidity_stats
+
 action: notify.mobile_app
 data:
   message: >
     {% set daily_forecast = daily_forecast_response['weather.forecast_home']['forecast'] %}
     {% set hourly_forecast = hourly_forecast_response['weather.forecast_home']['forecast'] %}
     {% set events = agenda['calendar.familienkalender']['events'] %}
+    {% set humidity_statistics = humidity_stats['statistics'] %}
     {% include 'greeting_day_summary.jinja' %}
 ```
 
@@ -416,6 +435,79 @@ data:
     {% set threshold = 30 %}
     {% include 'battery_sensors/low_battery_summary.jinja' %}
 ```
+
+---
+
+### Humidity (`templates/humidity/`)
+
+| Template | Purpose |
+|---|---|
+| `humid_rooms_summary.jinja` | Reports rooms that were too humid all of yesterday and risk getting mouldy |
+
+**When a room counts as too humid:** every hour of yesterday, the median of the room's humidity sensors was above `humidity_threshold` (default 70 %). The median is taken hour by hour: the middle value, or the mean of the two middle values for an even number of sensors. A single outlier, such as a sensor next to the shower, cannot decide on its own, and one dry hour (e.g. after airing the room) is enough for the room not to be reported.
+
+**How rooms and sensors are discovered:** a room is a Home Assistant area. The template reads `states.sensor` and takes every entity with `device_class: humidity` that is assigned to an area, directly or through its device. Sensors without an area are ignored.
+
+**Excluding outdoor sensors:** outside air is often above 70 % all day in winter, which says nothing about mould indoors. Label outdoor humidity sensors so they are skipped:
+
+1. Go to **Settings → Labels** and create a label called `outdoor`.
+2. Go to **Settings → Devices & Services**, open the device, and assign the `outdoor` label to its humidity sensor entity.
+
+**Input:** `humidity_statistics`, the `statistics` map of a `recorder.get_statistics` response covering yesterday with `types: [mean]` (see the usage below). Only rows that start yesterday in your local timezone count, so a call without `end_time` works too. Sensors need long-term statistics, which most humidity sensors have (`state_class: measurement`); check under **Developer Tools → Statistics**. A sensor without statistics is simply left out of its room's median. Only administrators can call `recorder.get_statistics`.
+
+**Variables:**
+
+| Variable | Default | Description |
+|---|---|---|
+| `humidity_statistics` | *(unset)* | `statistics` map of the `recorder.get_statistics` response. Unset → renders nothing |
+| `humidity_threshold` | `70` | Relative humidity in % that the room's median must stay above for the whole day |
+
+**Output examples:**
+
+| Scenario | Output |
+|---|---|
+| No room too humid | *(empty — no output)* |
+| One room too humid | `Gestern war die Küche zu feucht.` |
+| One room, name not recognised | `Gestern war der Raum "Lisas Reich" zu feucht.` |
+| Several rooms too humid | `Zu feuchte Räume gestern: "Küche", "Bad oben"` |
+
+Several rooms are listed most humid first, ranked by the average of their hourly medians.
+
+**German article:** area names carry no grammatical gender, so for a single room the template derives the article from how the first word of the area name ends. Compound words take the gender of their last part, so `Waschküche` ends in `küche` and becomes *die Waschküche*. Words after the first, such as `oben` in `Bad oben`, are left alone.
+
+| Name ends in | Article | Examples |
+|---|---|---|
+| `küche`, `kammer`, `diele`, `garage`, `garderobe`, `toilette`, `dusche`, `ankleide`, `werkstatt`, `stube`, `halle`, `sauna` | die | Küche, Waschküche, Speisekammer |
+| `zimmer`, `bad`, `wc`, `büro`, `haus`, `geschoss`, `lager`, `studio`, `atelier` | das | Bad oben, Badezimmer, Gäste-WC, Treppenhaus |
+| `keller`, `flur`, `raum`, `gang`, `boden`, `speicher`, `windfang`, `garten` | der | Keller, Flur unten, Hauswirtschaftsraum, Dachboden |
+
+Any other name is announced as `der Raum "<name>"`, which is always correct German.
+
+**Home Assistant usage:**
+
+```yaml
+action: recorder.get_statistics
+data:
+  statistic_ids: >
+    {{ states.sensor
+       | selectattr('attributes.device_class', 'defined')
+       | selectattr('attributes.device_class', 'eq', 'humidity')
+       | map(attribute='entity_id') | list }}
+  start_time: "{{ today_at() - timedelta(days=1) }}"
+  end_time: "{{ today_at() }}"
+  period: hour
+  types:
+    - mean
+response_variable: humidity_stats
+
+action: notify.mobile_app
+data:
+  message: >
+    {% set humidity_statistics = humidity_stats['statistics'] %}
+    {% include 'humidity/humid_rooms_summary.jinja' %}
+```
+
+To use a custom threshold, add `{% set humidity_threshold = 65 %}` before the include. `period: 5minute` works as well and catches shorter dry spells, but short-term statistics are only kept for 10 days by default.
 
 ---
 
@@ -564,6 +656,7 @@ The repository's `templates/` directory maps directly to `config/custom_template
 | `templates/weather/evening_cooling.jinja` | `custom_templates/weather/evening_cooling.jinja` |
 | `templates/family_calendar/daily_family_summary.jinja` | `custom_templates/family_calendar/daily_family_summary.jinja` |
 | `templates/battery_sensors/low_battery_summary.jinja` | `custom_templates/battery_sensors/low_battery_summary.jinja` |
+| `templates/humidity/humid_rooms_summary.jinja` | `custom_templates/humidity/humid_rooms_summary.jinja` |
 | `templates/greeting_day_summary.jinja` | `custom_templates/greeting_day_summary.jinja` |
 
 For each file:
@@ -727,7 +820,7 @@ pytest -v
 
 Tests are split into two layers that mirror the repo structure:
 
-**Template tests** (`tests/`) — use the `render()` fixture from `tests/conftest.py`, which sets up a Jinja2 environment with all HA globals and filters stubbed out (`states`, `is_state`, `state_attr`, `now`, `as_datetime`, `as_local`, `float`, `int`, …):
+**Template tests** (`tests/`) — use the `render()` fixture from `tests/conftest.py`, which sets up a Jinja2 environment with all HA globals and filters stubbed out (`states`, `is_state`, `state_attr`, `now`, `as_datetime`, `as_local`, `label_entities`, `area_name`, `float`, `int`, …):
 
 ```
 templates/greeting/greeting.jinja                    →  tests/greeting/test_*.py
@@ -735,6 +828,8 @@ templates/weather/daily_weather_summary.jinja        →  tests/weather/test_sim
 templates/weather/daily_rain_summary.jinja           →  tests/weather/test_*rain*.py
 templates/weather/evening_cooling.jinja              →  tests/weather/test_evening_cooling.py
 templates/family_calendar/daily_family_summary.jinja →  tests/family_calendar/test_*.py
+templates/battery_sensors/low_battery_summary.jinja  →  tests/battery_sensors/test_*.py
+templates/humidity/humid_rooms_summary.jinja         →  tests/humidity/test_*.py
 templates/greeting_day_summary.jinja                 →  tests/test_greeting_day_summary.py
 ```
 
@@ -765,6 +860,20 @@ def test_late_evening_no_reset(render):
 ```
 
 When `local_tz` is omitted, `as_local` is a no-op (datetimes are returned unchanged), which matches the default behaviour of HA instances running in UTC.
+
+**`areas` parameter:** maps entity IDs to area names for the `area_name()` stub, which returns `None` for any entity not listed — just like an entity without an area in HA. `labels` does the same for `label_entities()`:
+
+```python
+def test_example(render):
+    result = render(
+        "humidity/humid_rooms_summary.jinja",
+        state_objects=[_State("sensor.kueche_humidity", "75", {"device_class": "humidity"})],
+        areas={"sensor.kueche_humidity": "Küche"},
+        variables={"humidity_statistics": {...}},
+    )
+```
+
+`tests/humidity/helpers.py` builds the `recorder.get_statistics` rows for these tests.
 
 The automations in `automations/` are not covered by the test suite — they are validated against a running Home Assistant instance.
 
