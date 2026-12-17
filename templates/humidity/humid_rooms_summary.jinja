@@ -13,7 +13,7 @@
 {% set ns = namespace(humid=[]) %}
 {% for s in sensors %}
 {% set means = statistics.get(s.entity_id, []) | map(attribute='mean') | list %}
-{% if means and means | sum / means | length > 70 %}
+{% if means and means | min > 70 %}
 {% set ns.humid = ns.humid + [area_name(s.entity_id)] %}
 {% endif %}
 {% endfor %}
