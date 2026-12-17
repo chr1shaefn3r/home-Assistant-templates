@@ -35,7 +35,7 @@ def test_sensor_without_area_is_ignored(render):
             "sensor.spare_humidity": hourly(90),
         },
     )
-    assert result == "Gestern war die Küche zu feucht."
+    assert result == 'Gestern war der Raum "Küche" zu feucht.'
 
 
 def test_outdoor_sensor_is_ignored(render):
@@ -75,4 +75,4 @@ def test_sensor_without_statistics_is_ignored(render):
         areas={"sensor.kueche_humidity": "Küche", "sensor.kueche_fenster_humidity": "Küche"},
         statistics={"sensor.kueche_humidity": hourly(75)},
     )
-    assert result == "Gestern war die Küche zu feucht."
+    assert result == 'Gestern war der Raum "Küche" zu feucht.'

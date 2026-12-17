@@ -14,7 +14,7 @@ def test_two_of_three_sensors_humid_is_reported(render):
         "sensor.kueche_herd_humidity":    hourly(76),
         "sensor.kueche_tuer_humidity":    hourly(60),
     }})
-    assert result == "Gestern war die Küche zu feucht."
+    assert result == 'Gestern war der Raum "Küche" zu feucht.'
 
 
 def test_one_of_three_sensors_humid_is_not_reported(render):
@@ -32,7 +32,7 @@ def test_two_sensors_use_the_mean_of_both(render):
         "sensor.kueche_fenster_humidity": hourly(80),
         "sensor.kueche_tuer_humidity":    hourly(62),
     }})
-    assert result == "Gestern war die Küche zu feucht."
+    assert result == 'Gestern war der Raum "Küche" zu feucht.'
 
 
 def test_two_sensors_with_median_below_threshold_not_reported(render):
@@ -52,7 +52,7 @@ def test_median_is_taken_hour_by_hour(render):
         "sensor.kueche_herd_humidity":    hourly([60] * 12 + [80] * 12),
         "sensor.kueche_tuer_humidity":    hourly(75),
     }})
-    assert result == "Gestern war die Küche zu feucht."
+    assert result == 'Gestern war der Raum "Küche" zu feucht.'
 
 
 def test_rooms_ranked_by_average_median(render):

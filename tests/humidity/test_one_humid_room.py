@@ -7,4 +7,4 @@ def test_one_humid_room(render):
         "Küche":    {"sensor.kueche_humidity": hourly(75)},
         "Bad oben": {"sensor.bad_oben_humidity": hourly(60)},
     })
-    assert result == "Gestern war die Küche zu feucht."
+    assert result == 'Gestern war der Raum "Küche" zu feucht.'

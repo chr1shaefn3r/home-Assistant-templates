@@ -21,4 +21,4 @@ def test_exactly_at_threshold_is_not_reported(render):
 
 def test_just_above_threshold_all_day_is_reported(render):
     result = render_rooms(render, {"Küche": {"sensor.kueche_humidity": hourly(70.1)}})
-    assert result == "Gestern war die Küche zu feucht."
+    assert result == 'Gestern war der Raum "Küche" zu feucht.'
