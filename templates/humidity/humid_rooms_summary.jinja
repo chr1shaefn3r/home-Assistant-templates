@@ -14,8 +14,11 @@
 {% for s in sensors %}
 {% set means = statistics.get(s.entity_id, []) | map(attribute='mean') | list %}
 {% if means and means | min > 70 %}
-{% set ns.humid = ns.humid + [area_name(s.entity_id)] %}
+{% set ns.humid = ns.humid + [{'room': area_name(s.entity_id), 'average': means | sum / means | length}] %}
 {% endif %}
 {% endfor %}
-{% if ns.humid | length == 1 %}Gestern war die {{ ns.humid[0] }} zu feucht.
+{# Most humid room first #}
+{% set rooms = ns.humid | sort(attribute='average', reverse=true) | map(attribute='room') | list %}
+{% if rooms | length == 1 %}Gestern war die {{ rooms[0] }} zu feucht.
+{% elif rooms | length > 1 %}Zu feuchte Räume gestern: "{{ rooms | join('", "') }}"
 {% endif %}
