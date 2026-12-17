@@ -467,21 +467,10 @@ data:
 | Scenario | Output |
 |---|---|
 | No room too humid | *(empty — no output)* |
-| One room too humid | `Gestern war die Küche zu feucht.` |
-| One room, name not recognised | `Gestern war der Raum "Lisas Reich" zu feucht.` |
+| One room too humid | `Gestern war der Raum "Küche" zu feucht.` |
 | Several rooms too humid | `Zu feuchte Räume gestern: "Küche", "Bad oben"` |
 
 Several rooms are listed most humid first, ranked by the average of their hourly medians.
-
-**German article:** area names carry no grammatical gender, so for a single room the template derives the article from how the first word of the area name ends. Compound words take the gender of their last part, so `Waschküche` ends in `küche` and becomes *die Waschküche*. Words after the first, such as `oben` in `Bad oben`, are left alone.
-
-| Name ends in | Article | Examples |
-|---|---|---|
-| `küche`, `kammer`, `diele`, `garage`, `garderobe`, `toilette`, `dusche`, `ankleide`, `werkstatt`, `stube`, `halle`, `sauna` | die | Küche, Waschküche, Speisekammer |
-| `zimmer`, `bad`, `wc`, `büro`, `haus`, `geschoss`, `lager`, `studio`, `atelier` | das | Bad oben, Badezimmer, Gäste-WC, Treppenhaus |
-| `keller`, `flur`, `raum`, `gang`, `boden`, `speicher`, `windfang`, `garten` | der | Keller, Flur unten, Hauswirtschaftsraum, Dachboden |
-
-Any other name is announced as `der Raum "<name>"`, which is always correct German.
 
 **Home Assistant usage:**
 

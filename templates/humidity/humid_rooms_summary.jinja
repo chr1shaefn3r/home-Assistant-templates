@@ -10,16 +10,6 @@
 #}
 {% set humidity_threshold = humidity_threshold | default(70) %}
 {% set statistics = humidity_statistics | default({}) %}
-{# German article of a room, by how the first word of its name ends #}
-{% set articles = {
-  'küche': 'die', 'kammer': 'die', 'diele': 'die', 'garage': 'die', 'garderobe': 'die',
-  'toilette': 'die', 'dusche': 'die', 'ankleide': 'die', 'werkstatt': 'die',
-  'stube': 'die', 'halle': 'die', 'sauna': 'die',
-  'zimmer': 'das', 'bad': 'das', 'wc': 'das', 'büro': 'das', 'haus': 'das',
-  'geschoss': 'das', 'lager': 'das', 'studio': 'das', 'atelier': 'das',
-  'keller': 'der', 'flur': 'der', 'raum': 'der', 'gang': 'der', 'boden': 'der',
-  'speicher': 'der', 'windfang': 'der', 'garten': 'der'
-} %}
 {# Indoor humidity sensors; outside air says nothing about mould #}
 {% set outdoor = label_entities('outdoor') %}
 {% set sensors = states.sensor
@@ -54,14 +44,6 @@
 {% endfor %}
 {# Most humid room first #}
 {% set rooms = ns.humid | sort(attribute='average', reverse=true) | map(attribute='room') | list %}
-{% if rooms | length == 1 %}
-{% set word = rooms[0].split(' ')[0] | lower %}
-{% set article_ns = namespace(article='') %}
-{% for ending, article in articles.items() %}
-{% if not article_ns.article and word.endswith(ending) %}{% set article_ns.article = article %}{% endif %}
-{% endfor %}
-{% if article_ns.article %}Gestern war {{ article_ns.article }} {{ rooms[0] }} zu feucht.
-{% else %}Gestern war der Raum "{{ rooms[0] }}" zu feucht.
-{% endif %}
+{% if rooms | length == 1 %}Gestern war der Raum "{{ rooms[0] }}" zu feucht.
 {% elif rooms | length > 1 %}Zu feuchte Räume gestern: "{{ rooms | join('", "') }}"
 {% endif %}
