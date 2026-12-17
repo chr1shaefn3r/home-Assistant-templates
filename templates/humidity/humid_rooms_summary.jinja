@@ -4,17 +4,32 @@
 
   Input: `humidity_statistics`, the `statistics` map of a
   `recorder.get_statistics` response covering yesterday.
+
+  A room counts as too humid when the median of its humidity sensors was
+  above 70 % in every period (hour) of yesterday.
 #}
 {% set statistics = humidity_statistics | default({}) %}
 {% set sensors = states.sensor
      | selectattr('attributes.device_class', 'defined')
      | selectattr('attributes.device_class', 'eq', 'humidity')
      | list %}
-{% set ns = namespace(humid=[]) %}
+{# One row per sensor and period, tagged with the sensor's room #}
+{% set ns = namespace(rows=[], humid=[]) %}
 {% for s in sensors %}
-{% set means = statistics.get(s.entity_id, []) | map(attribute='mean') | list %}
-{% if means and means | min > 70 %}
-{% set ns.humid = ns.humid + [{'room': area_name(s.entity_id), 'average': means | sum / means | length}] %}
+{% for row in statistics.get(s.entity_id, []) %}
+{% set ns.rows = ns.rows + [{'room': area_name(s.entity_id), 'start': row.start, 'mean': row.mean}] %}
+{% endfor %}
+{% endfor %}
+{% for room, room_rows in ns.rows | groupby('room') %}
+{# Median of the room's sensors, period by period #}
+{% set room_ns = namespace(medians=[]) %}
+{% for start, period_rows in room_rows | groupby('start') %}
+{% set values = period_rows | map(attribute='mean') | sort %}
+{% set n = values | length %}
+{% set room_ns.medians = room_ns.medians + [(values[(n - 1) // 2] + values[n // 2]) / 2] %}
+{% endfor %}
+{% if room_ns.medians | min > 70 %}
+{% set ns.humid = ns.humid + [{'room': room, 'average': room_ns.medians | sum / room_ns.medians | length}] %}
 {% endif %}
 {% endfor %}
 {# Most humid room first #}
