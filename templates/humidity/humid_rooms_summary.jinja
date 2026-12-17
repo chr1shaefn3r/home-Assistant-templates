@@ -23,11 +23,14 @@
      | selectattr('attributes.device_class', 'defined')
      | selectattr('attributes.device_class', 'eq', 'humidity')
      | list %}
-{# One row per sensor and period, tagged with the sensor's room #}
+{# One row per sensor and period of yesterday (local time), tagged with the sensor's room #}
+{% set yesterday = now().date().toordinal() - 1 %}
 {% set ns = namespace(rows=[], humid=[]) %}
 {% for s in sensors %}
 {% for row in statistics.get(s.entity_id, []) %}
+{% if (row.start | as_datetime | as_local).date().toordinal() == yesterday %}
 {% set ns.rows = ns.rows + [{'room': area_name(s.entity_id), 'start': row.start, 'mean': row.mean}] %}
+{% endif %}
 {% endfor %}
 {% endfor %}
 {% for room, room_rows in ns.rows | groupby('room') %}
