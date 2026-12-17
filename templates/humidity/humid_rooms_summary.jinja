@@ -1,4 +1,21 @@
 {#
   Rooms that were too humid yesterday and risk getting mouldy.
   Renders nothing while no room was too humid.
+
+  Input: `humidity_statistics`, the `statistics` map of a
+  `recorder.get_statistics` response covering yesterday.
 #}
+{% set statistics = humidity_statistics | default({}) %}
+{% set sensors = states.sensor
+     | selectattr('attributes.device_class', 'defined')
+     | selectattr('attributes.device_class', 'eq', 'humidity')
+     | list %}
+{% set ns = namespace(humid=[]) %}
+{% for s in sensors %}
+{% set means = statistics.get(s.entity_id, []) | map(attribute='mean') | list %}
+{% if means and means | sum / means | length > 70 %}
+{% set ns.humid = ns.humid + [area_name(s.entity_id)] %}
+{% endif %}
+{% endfor %}
+{% if ns.humid | length == 1 %}Gestern war die {{ ns.humid[0] }} zu feucht.
+{% endif %}
