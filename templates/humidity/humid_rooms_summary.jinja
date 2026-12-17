@@ -6,8 +6,9 @@
   `recorder.get_statistics` response covering yesterday.
 
   A room counts as too humid when the median of its humidity sensors was
-  above 70 % in every period (hour) of yesterday.
+  above `humidity_threshold` (default 70 %) in every period (hour) of yesterday.
 #}
+{% set humidity_threshold = humidity_threshold | default(70) %}
 {% set statistics = humidity_statistics | default({}) %}
 {# German article of a room, by how the first word of its name ends #}
 {% set articles = {
@@ -47,7 +48,7 @@
 {% set n = values | length %}
 {% set room_ns.medians = room_ns.medians + [(values[(n - 1) // 2] + values[n // 2]) / 2] %}
 {% endfor %}
-{% if room_ns.medians | min > 70 %}
+{% if room_ns.medians | min > humidity_threshold %}
 {% set ns.humid = ns.humid + [{'room': room, 'average': room_ns.medians | sum / room_ns.medians | length}] %}
 {% endif %}
 {% endfor %}
