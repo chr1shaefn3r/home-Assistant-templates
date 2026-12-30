@@ -1,7 +1,13 @@
-{% if events | length == 0 %}Es sind keine Familientermine für den Rest des Tages geplant.
+{# Multi-day events (e.g. vacation blockers) are only mentioned on their first two days #}
+{% set today = now().date() %}
+{% set ns_events = namespace(upcoming=[]) %}
+{% for event in events %}
+{% if (today - (event.start | as_datetime).date()).days < 2 %}{% set ns_events.upcoming = ns_events.upcoming + [event] %}{% endif %}
+{% endfor %}
+{% if ns_events.upcoming | length == 0 %}Es sind keine Familientermine für den Rest des Tages geplant.
 {% else %}
 Folgende Familientermine sind für heute noch geplant:
-{% for event in events | sort(attribute='start') %}
+{% for event in ns_events.upcoming | sort(attribute='start') %}
 {% if 'T' not in event.start %}{{ event.summary }}, Ganztagestermin
 {% else %}
 {% set start = event.start | as_datetime %}

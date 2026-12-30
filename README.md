@@ -219,8 +219,12 @@ data:
 | One full-day event | `Folgende Familientermine sind für heute noch geplant:`<br>`Osterfeier, Ganztagestermin` |
 | One timed appointment | `Folgende Familientermine sind für heute noch geplant:`<br>`Kinderarzt von 10 Uhr 30 bis 11 Uhr` |
 | Multiple events | Each event on its own line, sorted chronologically |
+| Multi-day event (e.g. vacation), day 1 or 2 | `Folgende Familientermine sind für heute noch geplant:`<br>`Urlaub, Ganztagestermin` |
+| Multi-day event, day 3 or later | *(left out — if nothing else is planned: `Es sind keine Familientermine für den Rest des Tages geplant.`)* |
 
 Time formatting: minutes are shown only when non-zero (`10 Uhr 30`, `11 Uhr`). Events are always rendered in chronological order regardless of the order returned by HA.
+
+Multi-day events (e.g. vacation blockers) are only mentioned on their first two days, so they don't repeat every morning. This uses `now()` and the event's start date; all-day and timed events are treated the same.
 
 **Home Assistant usage:**
 
